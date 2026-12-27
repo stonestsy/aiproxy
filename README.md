@@ -62,9 +62,21 @@ connect-timeout-ms=30000
 
 注意：**密钥不写在这里**。代理不保存密钥，`Authorization` 头由客户端携带并原样转发。
 
+### 本地私有配置（safety-proxy.local.conf）
+
+仓库里的 `safety-proxy.conf` 只是模板，里面的 `upstream`、`end-user-id` 都是占位示例值。真实参数请写到同目录的 `safety-proxy.local.conf`（已被 `.gitignore` 排除，不会入库）：
+
+```ini
+upstream=https://你的真实上游/
+end-user-id=你的稳定标识
+log-file=C:/Users/你的用户名/AppData/Local/Temp/safety-proxy/proxy.log
+```
+
+代理启动时先读 `safety-proxy.conf`，再读 `safety-proxy.local.conf`，后者中的键会覆盖前者同名键，无需改动模板文件。查找顺序：主配置同目录 → 当前工作目录 → 程序目录。启动日志与 `/health` 会显示实际加载的覆盖文件（`config_loc` / `config_local`）。
+
 ## 参数
 
-优先级：**命令行 `--key=value` > 配置文件 > 环境变量 > 默认值**。
+优先级：**命令行 `--key=value` > 本地覆盖配置 > 配置文件 > 环境变量 > 默认值**。
 
 | 参数 | 环境变量 | 默认值 | 说明 |
 | --- | --- | --- | --- |
@@ -132,8 +144,10 @@ upstream=https://api.anthropic.com/v1/messages
 `GET /health` 返回当前配置，可用于自检：
 
 ```json
-{"ok":true,"safety_identifier":"8bd1fd...","upstream":"https://api.example.com/"}
+{"ok":true,"safety_identifier":"8bd1fd...","upstream":"https://api.example.com/","config":".../safety-proxy.conf","config_local":".../safety-proxy.local.conf"}
 ```
+
+`config` 为主配置文件路径，`config_local` 为本地覆盖文件路径（未加载时为空串）。
 
 **错误处理**
 上游连不上或超时，返回 `502` 与结构化错误：

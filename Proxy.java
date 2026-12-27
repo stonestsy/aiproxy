@@ -42,6 +42,9 @@ import java.util.concurrent.Executors;
  *   upstream / end-user-id / safety-id / host / port
  *   connect-timeout-ms / log-file
  *
+ * 本地私有覆盖：主配置同目录若存在 safety-proxy.local.conf（已 .gitignore），
+ * 其中的键会覆盖主配置同名键，用于保存真实上游、私有标识等不应入库的值。
+ *
  * 命令行参数与配置键同名（--upstream=...），另有两个仅命令行可用：
  *   --config            指定配置文件路径；不指定时依次查找当前目录与程序目录下的 safety-proxy.conf
  *   --log-file          日志写入文件（后台常驻时使用），默认输出到控制台
@@ -63,6 +66,9 @@ public class Proxy {
 
     /** 实际加载的配置文件路径，未加载时为 null */
     private static String CONFIG_FILE;
+
+    /** 实际加载的本地覆盖配置路径（safety-proxy.local.conf），未加载时为 null */
+    private static String CONFIG_LOCAL_FILE;
 
     /** 逐跳头与由本地连接重新计算的头，不透传 */
     private static final Set<String> SKIP_HEADERS = Set.of(
@@ -92,6 +98,7 @@ public class Proxy {
         log("upstream   " + UPSTREAM);
         log("safety_id  " + SAFETY_ID);
         log("config     " + (CONFIG_FILE == null ? "(none)" : CONFIG_FILE));
+        log("config_loc " + (CONFIG_LOCAL_FILE == null ? "(none)" : CONFIG_LOCAL_FILE));
         log("TRAE: Settings > Models > Add model > Custom, turn full URL on, use http://" + HOST + ":" + PORT
                 + "/<same path as upstream>");
         server.start();
@@ -133,9 +140,13 @@ public class Proxy {
             "D:/tools/safety-proxy/safety-proxy.conf",
     };
 
+    /** 本地私有覆盖配置的文件名，已被 .gitignore 排除，不随仓库分发 */
+    private static final String LOCAL_CONFIG_NAME = "safety-proxy.local.conf";
+
     /**
      * 读取 key=value 配置文件。# 或 ; 开头为注释，空行忽略。
      * 文件不存在时返回空表；显式指定了路径却不存在则报错。
+     * 主配置加载后，若存在本地覆盖文件 safety-proxy.local.conf，其中的键会覆盖主配置同名键。
      */
     private static Map<String, String> loadConfig(String path) throws IOException {
         Map<String, String> props = new java.util.HashMap<>();
@@ -159,6 +170,30 @@ public class Proxy {
             return props;
         }
 
+        readProps(file, props);
+        CONFIG_FILE = file.getAbsolutePath();
+
+        // 本地私有覆盖：优先主配置同目录，其次当前目录与程序目录
+        java.util.List<java.io.File> localCandidates = new java.util.ArrayList<>();
+        java.io.File parent = file.getAbsoluteFile().getParentFile();
+        if (parent != null) {
+            localCandidates.add(new java.io.File(parent, LOCAL_CONFIG_NAME));
+        }
+        localCandidates.add(new java.io.File(LOCAL_CONFIG_NAME));
+        localCandidates.add(new java.io.File("D:/tools/safety-proxy/" + LOCAL_CONFIG_NAME));
+        for (java.io.File local : localCandidates) {
+            if (local.isFile()) {
+                readProps(local, props);
+                CONFIG_LOCAL_FILE = local.getAbsolutePath();
+                break;
+            }
+        }
+
+        return props;
+    }
+
+    /** 解析 key=value 文件并写入 props（覆盖同名键） */
+    private static void readProps(java.io.File file, Map<String, String> props) throws IOException {
         try (java.io.BufferedReader reader = new java.io.BufferedReader(
                 new java.io.InputStreamReader(new java.io.FileInputStream(file), StandardCharsets.UTF_8))) {
             String line;
@@ -182,9 +217,6 @@ public class Proxy {
                 props.put(key, value);
             }
         }
-
-        CONFIG_FILE = file.getAbsolutePath();
-        return props;
     }
 
     private static Map<String, String> parseArgs(String[] args) {
@@ -220,7 +252,9 @@ public class Proxy {
             if ("GET".equalsIgnoreCase(exchange.getRequestMethod()) && "/health".equals(path)) {
                 String json = "{\"ok\":true,\"safety_identifier\":\"" + SAFETY_ID
                         + "\",\"upstream\":\"" + UPSTREAM
-                        + "\",\"config\":\"" + (CONFIG_FILE == null ? "" : CONFIG_FILE.replace("\\", "/")) + "\"}";
+                        + "\",\"config\":\"" + (CONFIG_FILE == null ? "" : CONFIG_FILE.replace("\\", "/"))
+                        + "\",\"config_local\":\"" + (CONFIG_LOCAL_FILE == null ? "" : CONFIG_LOCAL_FILE.replace("\\", "/"))
+                        + "\"}";
                 writeJson(exchange, 200, json);
                 return;
             }
