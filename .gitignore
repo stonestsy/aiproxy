@@ -1,0 +1,15 @@
+# 日志文件与本地配置，不入库
+*.log
+proxy.log
+
+# 实际联调用的配置可能含内网或私有上游地址，用 example 文件做模板
+safety-proxy.local.conf
+
+# 系统与 IDE 产物
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+.vscode/
+*.class
+*.jar
