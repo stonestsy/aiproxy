@@ -39,7 +39,7 @@ java Proxy.java --port=8788
 ```
 [safety-proxy] listening  http://127.0.0.1:8787
 [safety-proxy] upstream   https://api.example.com/
-[safety-proxy] safety_id  8bd1fdcfda35b2fc72a287be971da8e0ceb86bf4e1de7c9568448410474418e7
+[safety-proxy] safety_id  4f2c8a1e9b7d3c5a8e6f0b2d4a7c9e1f3b5d7a9c2e4f6b8d0a2c4e6f8b0d2a4c
 [safety-proxy] config     D:\tools\safety-proxy\safety-proxy.conf
 ```
 
